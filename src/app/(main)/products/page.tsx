@@ -1,8 +1,21 @@
 import Link from "next/link";
-import { Printer, Shirt, Image, FileText, StickyNote, Layout } from "lucide-react";
-import type { ProductCategory } from "@/generated/prisma/enums";
+import type { Metadata } from "next";
+import {
+  Printer,
+  Shirt,
+  Image,
+  FileText,
+  StickyNote,
+  Layout,
+} from "lucide-react";
+import { productList } from "@/lib/products";
 
-const productIcons: Record<string, typeof Printer> = {
+export const metadata: Metadata = {
+  title: "Products - CraftJet",
+  description: "Browse our range of print products and start customizing.",
+};
+
+const iconMap: Record<string, typeof Printer> = {
   BUSINESS_CARD: Printer,
   BANNER: Image,
   T_SHIRT: Shirt,
@@ -11,58 +24,16 @@ const productIcons: Record<string, typeof Printer> = {
   STICKER: StickyNote,
 };
 
-const products = [
-  {
-    id: "1",
-    name: "Business Cards",
-    slug: "business-cards",
-    description: "Premium quality business cards with multiple finish options.",
-    category: "BUSINESS_CARD" as ProductCategory,
-    basePrice: 25.0,
-  },
-  {
-    id: "2",
-    name: "Roll-Up Banners",
-    slug: "roll-up-banners",
-    description: "Retractable banners perfect for trade shows and events.",
-    category: "BANNER" as ProductCategory,
-    basePrice: 45.0,
-  },
-  {
-    id: "3",
-    name: "Custom T-Shirts",
-    slug: "custom-t-shirts",
-    description: "Soft, durable fabric with your custom design printed to order.",
-    category: "T_SHIRT" as ProductCategory,
-    basePrice: 29.99,
-  },
-  {
-    id: "4",
-    name: "Flyers",
-    slug: "flyers",
-    description: "Eye-catching flyers for promotions and events.",
-    category: "FLYER" as ProductCategory,
-    basePrice: 15.0,
-  },
-  {
-    id: "5",
-    name: "Posters",
-    slug: "posters",
-    description: "High-resolution posters for indoor and outdoor use.",
-    category: "POSTER" as ProductCategory,
-    basePrice: 20.0,
-  },
-  {
-    id: "6",
-    name: "Stickers",
-    slug: "stickers",
-    description: "Vinyl stickers and decals in any shape or size.",
-    category: "STICKER" as ProductCategory,
-    basePrice: 10.0,
-  },
-];
+export default async function ProductsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string }>;
+}) {
+  const { category } = await searchParams;
+  const filtered = category
+    ? productList.filter((p) => p.category === category)
+    : productList;
 
-export default function ProductsPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       <div className="mb-10 text-center">
@@ -73,8 +44,8 @@ export default function ProductsPage() {
       </div>
 
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {products.map((product) => {
-          const Icon = productIcons[product.category] || Printer;
+        {filtered.map((product) => {
+          const Icon = iconMap[product.category] || Printer;
           return (
             <Link
               key={product.id}

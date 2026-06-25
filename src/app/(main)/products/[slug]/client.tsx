@@ -1,30 +1,15 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingCart, Sparkles } from "lucide-react";
 import { useCartStore } from "@/stores/cart-store";
+import type { ProductData, Quality } from "@/lib/products";
 
-interface Quality {
-  id: string;
-  name: string;
-  type: string;
-  price: number;
-  minQty: number;
-}
-
-interface ProductData {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  category: string;
-  basePrice: number;
-  width: number;
-  height: number;
-  unit: string;
-  qualities: Quality[];
+function formatCategory(cat: string) {
+  return cat
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function ProductDetailClient({
@@ -38,26 +23,21 @@ export function ProductDetailClient({
   const [quantity, setQuantity] = useState(selectedQuality?.minQty || 1);
   const [added, setAdded] = useState(false);
 
-  const handleQualityChange = useCallback(
-    (quality: Quality) => {
-      setSelectedQuality(quality);
-      setQuantity((prev) => Math.max(prev, quality.minQty));
-    },
-    []
-  );
+  const handleQualityChange = useCallback((quality: Quality) => {
+    setSelectedQuality(quality);
+    setQuantity((prev) => Math.max(prev, quality.minQty));
+  }, []);
 
   const handleQuantityChange = useCallback(
     (delta: number) => {
-      setQuantity((prev) =>
-        Math.max(selectedQuality.minQty, prev + delta)
-      );
+      setQuantity((prev) => Math.max(selectedQuality.minQty, prev + delta));
     },
     [selectedQuality.minQty]
   );
 
   const handleAddToCart = useCallback(() => {
     addItem({
-      id: `cart-${Date.now()}`,
+      id: crypto.randomUUID(),
       productId: product.id,
       productName: product.name,
       productSlug: product.slug,
@@ -84,7 +64,7 @@ export function ProductDetailClient({
       <div className="flex flex-col gap-6">
         <div>
           <p className="text-sm text-muted-foreground uppercase tracking-wide">
-            {product.category.replace("_", " ")}
+            {formatCategory(product.category)}
           </p>
           <h1 className="mt-1 text-3xl font-bold">{product.name}</h1>
           <p className="mt-2 text-muted-foreground">{product.description}</p>
@@ -151,7 +131,11 @@ export function ProductDetailClient({
 
         <div className="flex gap-3">
           <button
-            onClick={() => router.push(`/editor/${product.slug}`)}
+            onClick={() =>
+              router.push(
+                `/editor/${product.slug}?qualityId=${selectedQuality.id}&qty=${quantity}`
+              )
+            }
             className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-medium text-primary-foreground transition-opacity hover:opacity-90"
           >
             <Sparkles className="h-5 w-5" /> Customize

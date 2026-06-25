@@ -11,6 +11,7 @@ export interface CartItem {
   unitPrice: number;
   quantity: number;
   subtotal: number;
+  minQty?: number;
   designData?: Record<string, unknown> | null;
   designThumbnail?: string | null;
 }
@@ -25,6 +26,12 @@ interface CartState {
   getItemCount: () => number;
 }
 
+function designHash(item: CartItem): string {
+  return item.designData
+    ? JSON.stringify(item.designData)
+    : `${item.productId}-${item.qualityId}`;
+}
+
 export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
@@ -32,9 +39,8 @@ export const useCartStore = create<CartState>()(
 
       addItem: (item) =>
         set((state) => {
-          const existing = state.items.find(
-            (i) => i.productId === item.productId && i.qualityId === item.qualityId
-          );
+          const key = designHash(item);
+          const existing = state.items.find((i) => designHash(i) === key);
           if (existing) {
             return {
               items: state.items.map((i) =>
@@ -48,7 +54,7 @@ export const useCartStore = create<CartState>()(
               ),
             };
           }
-          return { items: [...state.items, item] };
+          return { items: [...state.items, { ...item, minQty: item.minQty || 1 }] };
         }),
 
       removeItem: (id) =>

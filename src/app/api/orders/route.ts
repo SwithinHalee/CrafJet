@@ -10,12 +10,22 @@ interface OrderItemInput {
   designData?: Record<string, unknown> | null;
 }
 
+interface ShippingInfo {
+  name: string;
+  email: string;
+  phone?: string;
+  address: string;
+  city: string;
+  zip: string;
+}
+
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { items, total } = body as {
+    const { items, total, shipping } = body as {
       items: OrderItemInput[];
       total: number;
+      shipping: ShippingInfo;
     };
 
     if (!items?.length) {
@@ -29,6 +39,7 @@ export async function POST(request: NextRequest) {
       id: `ORD-${Date.now()}`,
       status: "CONFIRMED",
       total,
+      shipping,
       items: items.map((item, index) => ({
         id: `ITEM-${Date.now()}-${index}`,
         ...item,

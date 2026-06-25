@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useCallback } from "react";
-import { Canvas as FabricCanvas, Rect, FabricText, Circle, FabricImage, FabricObject } from "fabric";
+import {
+  Canvas as FabricCanvas,
+  Rect,
+  FabricText,
+  Circle,
+  FabricImage,
+  FabricObject,
+} from "fabric";
 import { useCanvasStore } from "@/stores/canvas-store";
 
 interface CanvasWrapperProps {
@@ -11,24 +18,37 @@ interface CanvasWrapperProps {
   onDesignSave?: (json: Record<string, unknown>, dataUrl: string) => void;
 }
 
+const PPI = 300;
+const MAX_DISPLAY = 600;
+
 export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProps) {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
-  const { setCanvasJson, selectElement } = useCanvasStore();
+  const currentZoom = useRef(1);
+  const {
+    setCanvasJson,
+    selectElement,
+    pushUndo,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    selectedElementId,
+  } = useCanvasStore();
 
-  const PPI = 300;
-  const maxDisplaySize = 600;
-  const scale = Math.min(maxDisplaySize / width, maxDisplaySize / height, 1);
+  const scale = Math.min(MAX_DISPLAY / width, MAX_DISPLAY / height, 1);
   const displayWidth = Math.round(width * scale);
   const displayHeight = Math.round(height * scale);
   const canvasWidth = Math.round(width * (PPI / 25.4));
   const canvasHeight = Math.round(height * (PPI / 25.4));
 
-  const getSelectedId = (obj: FabricObject) => {
-    return (obj as unknown as Record<string, unknown>).customId as string | null
-      || obj.get("id") as string
-      || null;
-  };
+  const getSelectedId = useCallback((obj: FabricObject) => {
+    return (
+      ((obj as unknown as Record<string, unknown>).customId as string) ||
+      (obj.get("id") as string) ||
+      null
+    );
+  }, []);
 
   useEffect(() => {
     if (!canvasElRef.current || fabricRef.current) return;
@@ -42,33 +62,93 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
       renderOnAddRemove: true,
     });
 
+    const wrapper = canvasElRef.current.parentElement;
+    if (wrapper) {
+      wrapper.style.width = `${displayWidth}px`;
+      wrapper.style.height = `${displayHeight}px`;
+    }
+
     canvas.on("selection:created", (e) => {
-      if (e.selected?.[0]) {
-        selectElement(getSelectedId(e.selected[0]));
-      }
+      if (e.selected?.[0]) selectElement(getSelectedId(e.selected[0]));
     });
-
     canvas.on("selection:updated", (e) => {
-      if (e.selected?.[0]) {
-        selectElement(getSelectedId(e.selected[0]));
-      }
+      if (e.selected?.[0]) selectElement(getSelectedId(e.selected[0]));
     });
-
-    canvas.on("selection:cleared", () => {
-      selectElement(null);
-    });
-
+    canvas.on("selection:cleared", () => selectElement(null));
     canvas.on("object:modified", () => {
-      setCanvasJson(canvas.toJSON() as Record<string, unknown>);
+      const json = canvas.toJSON() as Record<string, unknown>;
+      setCanvasJson(json);
+      pushUndo(json);
     });
 
     fabricRef.current = canvas;
+
+    const bleed = new Rect({
+      left: PPI / 25.4 * 3,
+      top: PPI / 25.4 * 3,
+      width: canvasWidth - 2 * (PPI / 25.4) * 3,
+      height: canvasHeight - 2 * (PPI / 25.4) * 3,
+      fill: "transparent",
+      stroke: "#ef4444",
+      strokeWidth: 1,
+      strokeDashArray: [6, 4],
+      selectable: false,
+      evented: false,
+      excludeFromExport: true,
+      name: "bleed-guide",
+    });
+    canvas.add(bleed);
+    canvas.sendObjectToBack(bleed);
+
+    const safeZone = new Rect({
+      left: PPI / 25.4 * 5,
+      top: PPI / 25.4 * 5,
+      width: canvasWidth - 2 * (PPI / 25.4) * 5,
+      height: canvasHeight - 2 * (PPI / 25.4) * 5,
+      fill: "transparent",
+      stroke: "#3b82f6",
+      strokeWidth: 0.5,
+      strokeDashArray: [3, 3],
+      selectable: false,
+      evented: false,
+      excludeFromExport: true,
+      name: "safe-zone-guide",
+    });
+    canvas.add(safeZone);
+    canvas.sendObjectToBack(safeZone);
 
     return () => {
       canvas.dispose();
       fabricRef.current = null;
     };
-    }, [canvasWidth, canvasHeight, setCanvasJson, selectElement]);
+  }, [canvasWidth, canvasHeight, displayWidth, displayHeight, getSelectedId, setCanvasJson, selectElement, pushUndo]);
+
+  const zoomIn = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const z = Math.min(currentZoom.current + 0.25, 5);
+    currentZoom.current = z;
+    c.setZoom(z);
+    c.renderAll();
+  }, []);
+
+  const zoomOut = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const z = Math.max(currentZoom.current - 0.25, 0.25);
+    currentZoom.current = z;
+    c.setZoom(z);
+    c.renderAll();
+  }, []);
+
+  const zoomReset = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    currentZoom.current = 1;
+    c.setZoom(1);
+    c.viewportTransform = [1, 0, 0, 1, 0, 0];
+    c.renderAll();
+  }, []);
 
   const addText = useCallback(() => {
     const c = fabricRef.current;
@@ -84,7 +164,10 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.add(text);
     c.setActiveObject(text);
     c.renderAll();
-  }, []);
+    const json = c.toJSON() as Record<string, unknown>;
+    setCanvasJson(json);
+    pushUndo(json);
+  }, [setCanvasJson, pushUndo]);
 
   const addRect = useCallback(() => {
     const c = fabricRef.current;
@@ -102,7 +185,10 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.add(rect);
     c.setActiveObject(rect);
     c.renderAll();
-  }, []);
+    const json = c.toJSON() as Record<string, unknown>;
+    setCanvasJson(json);
+    pushUndo(json);
+  }, [setCanvasJson, pushUndo]);
 
   const addCircleShape = useCallback(() => {
     const c = fabricRef.current;
@@ -117,7 +203,10 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.add(circle);
     c.setActiveObject(circle);
     c.renderAll();
-  }, []);
+    const json = c.toJSON() as Record<string, unknown>;
+    setCanvasJson(json);
+    pushUndo(json);
+  }, [setCanvasJson, pushUndo]);
 
   const addImage = useCallback(() => {
     const c = fabricRef.current;
@@ -131,22 +220,29 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
       const reader = new FileReader();
       reader.onload = (e) => {
         const imgUrl = e.target?.result as string;
-        FabricImage.fromURL(imgUrl).then((img) => {
-          img.set({ left: 100, top: 100 });
-          (img as unknown as Record<string, unknown>).customId = `img-${Date.now()}`;
-          const maxDim = 300;
-          if (img.width! > maxDim || img.height! > maxDim) {
-            img.scaleToWidth(Math.min(img.width!, maxDim));
-          }
-          c.add(img);
-          c.setActiveObject(img);
-          c.renderAll();
-        });
+        FabricImage.fromURL(imgUrl)
+          .then((img) => {
+            img.set({ left: 100, top: 100 });
+            (img as unknown as Record<string, unknown>).customId = `img-${Date.now()}`;
+            const maxDim = 300;
+            if (img.width! > maxDim || img.height! > maxDim) {
+              img.scaleToWidth(Math.min(img.width!, maxDim));
+            }
+            c.add(img);
+            c.setActiveObject(img);
+            c.renderAll();
+            const json = c.toJSON() as Record<string, unknown>;
+            setCanvasJson(json);
+            pushUndo(json);
+          })
+          .catch(() => {
+            // silent fail for corrupt images
+          });
       };
       reader.readAsDataURL(file);
     };
     input.click();
-  }, []);
+  }, [setCanvasJson, pushUndo]);
 
   const deleteSelected = useCallback(() => {
     const c = fabricRef.current;
@@ -154,15 +250,18 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     const active = c.getActiveObject();
     if (!active) return;
     if (active.type === "activeSelection") {
-      const selection = active as unknown as { _objects: FabricObject[] };
-      selection._objects.forEach((obj) => c.remove(obj));
+      const sel = active as unknown as { _objects: FabricObject[] };
+      sel._objects.forEach((obj) => c.remove(obj));
     } else {
       c.remove(active);
     }
     c.discardActiveObject();
     c.renderAll();
     selectElement(null);
-  }, [selectElement]);
+    const json = c.toJSON() as Record<string, unknown>;
+    setCanvasJson(json);
+    pushUndo(json);
+  }, [selectElement, setCanvasJson, pushUndo]);
 
   const bringForward = useCallback(() => {
     const c = fabricRef.current;
@@ -184,12 +283,52 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     }
   }, []);
 
+  const applyPropToSelected = useCallback(
+    (prop: string, value: unknown) => {
+      const c = fabricRef.current;
+      const active = c?.getActiveObject();
+      if (!active) return;
+      active.set(prop as keyof FabricObject, value as never);
+      c!.renderAll();
+      const json = c!.toJSON() as Record<string, unknown>;
+      setCanvasJson(json);
+      pushUndo(json);
+    },
+    [setCanvasJson, pushUndo]
+  );
+
+  const handleUndo = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const json = undo();
+    if (json) {
+      c.loadFromJSON(json).then(() => {
+        c.renderAll();
+      });
+    }
+  }, [undo]);
+
+  const handleRedo = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const json = redo();
+    if (json) {
+      c.loadFromJSON(json).then(() => {
+        c.renderAll();
+      });
+    }
+  }, [redo]);
+
+  const isTextSelected = useRef(false);
+  const active = fabricRef.current?.getActiveObject();
+  const activeType = active?.type;
+
   const saveDesign = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const json = c.toJSON();
+    const json = c.toJSON() as Record<string, unknown>;
     const dataUrl = c.toDataURL({ multiplier: 2, format: "png" });
-    setCanvasJson(json as Record<string, unknown>);
+    setCanvasJson(json);
     const link = document.createElement("a");
     link.download = "craftjet-design.png";
     link.href = dataUrl;
@@ -199,9 +338,11 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
   const saveDesignJson = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const json = c.toJSON();
-    setCanvasJson(json as Record<string, unknown>);
-    const blob = new Blob([JSON.stringify(json, null, 2)], { type: "application/json" });
+    const json = c.toJSON() as Record<string, unknown>;
+    setCanvasJson(json);
+    const blob = new Blob([JSON.stringify(json, null, 2)], {
+      type: "application/json",
+    });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.download = "craftjet-design.json";
@@ -211,33 +352,64 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
   }, [setCanvasJson]);
 
   return (
-    <div className="flex flex-1 gap-4 p-4">
-      <div className="flex flex-col gap-2">
+    <div className="flex flex-1">
+      <div className="flex w-56 flex-col gap-1 overflow-y-auto border-r bg-white p-3">
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Tools
+        </p>
         <ToolButton label="Text" onClick={addText} />
-        <ToolButton label="Rect" onClick={addRect} />
+        <ToolButton label="Rectangle" onClick={addRect} />
         <ToolButton label="Circle" onClick={addCircleShape} />
         <ToolButton label="Image" onClick={addImage} />
-        <div className="border-t pt-2 mt-2">
-          <ToolButton label="↑ Bring" onClick={bringForward} />
-          <ToolButton label="↓ Send" onClick={sendBackward} />
+
+        <div className="my-2 border-t" />
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Arrange
+        </p>
+        <ToolButton label="↑ Bring Forward" onClick={bringForward} />
+        <ToolButton label="↓ Send Backward" onClick={sendBackward} />
+        <ToolButton label="Delete" onClick={deleteSelected} variant="danger" />
+
+        <div className="my-2 border-t" />
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          Zoom
+        </p>
+        <div className="flex gap-1">
+          <ToolButton label="−" onClick={zoomOut} />
+          <ToolButton label={`${Math.round(currentZoom.current * 100)}%`} onClick={zoomReset} />
+          <ToolButton label="+" onClick={zoomIn} />
         </div>
-        <div className="border-t pt-2 mt-2">
-          <ToolButton label="Delete" onClick={deleteSelected} variant="danger" />
-        </div>
-        <div className="border-t pt-2 mt-2">
-          <ToolButton label="Save & Add to Cart" onClick={() => {
+
+        <div className="my-2 border-t" />
+        {activeType === "i-text" || activeType === "textbox" ? (
+          <TextPropertiesPanel active={active} applyProp={applyPropToSelected} />
+        ) : activeType === "rect" || activeType === "circle" || activeType === "ellipse" || activeType === "triangle" ? (
+          <ShapePropertiesPanel active={active} applyProp={applyPropToSelected} />
+        ) : null}
+
+        <div className="my-2 border-t" />
+        <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          History
+        </p>
+        <ToolButton label="↩ Undo" onClick={handleUndo} disabled={!canUndo} />
+        <ToolButton label="↪ Redo" onClick={handleRedo} disabled={!canRedo} />
+
+        <div className="my-2 border-t" />
+        <ToolButton
+          label="Save & Add to Cart"
+          onClick={() => {
             const c = fabricRef.current;
             if (!c) return;
             const json = c.toJSON() as Record<string, unknown>;
             const dataUrl = c.toDataURL({ multiplier: 2, format: "png" });
             setCanvasJson(json);
             onDesignSave?.(json, dataUrl);
-          }} variant="primary" />
-        </div>
-        <div className="border-t pt-2 mt-2">
-          <ToolButton label="Export PNG" onClick={saveDesign} />
-          <ToolButton label="Export JSON" onClick={saveDesignJson} />
-        </div>
+          }}
+          variant="primary"
+        />
+        <div className="my-2 border-t" />
+        <ToolButton label="Export PNG" onClick={saveDesign} />
+        <ToolButton label="Export JSON" onClick={saveDesignJson} />
       </div>
 
       <div
@@ -258,24 +430,196 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
   );
 }
 
+function TextPropertiesPanel({
+  active,
+  applyProp,
+}: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  active: any;
+  applyProp: (prop: string, value: unknown) => void;
+}) {
+  const fontSize = active?.fontSize || 24;
+  const fill = active?.fill || "#171717";
+  const fontFamily = active?.fontFamily || "Arial";
+  const fontWeight = active?.fontWeight || "normal";
+  const fontStyle = active?.fontStyle || "normal";
+  const textAlign = active?.textAlign || "left";
+
+  return (
+    <>
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Text
+      </p>
+      <div className="flex gap-1">
+        <select
+          value={fontFamily}
+          onChange={(e) => applyProp("fontFamily", e.target.value)}
+          className="w-full rounded border px-2 py-1 text-xs"
+        >
+          <option value="Arial">Arial</option>
+          <option value="Helvetica">Helvetica</option>
+          <option value="Georgia">Georgia</option>
+          <option value="Times New Roman">Times New Roman</option>
+          <option value="Courier New">Courier New</option>
+          <option value="Verdana">Verdana</option>
+        </select>
+      </div>
+      <div className="flex items-center gap-1">
+        <input
+          type="number"
+          value={fontSize}
+          min={8}
+          max={200}
+          onChange={(e) => applyProp("fontSize", parseInt(e.target.value, 10) || 24)}
+          className="w-16 rounded border px-2 py-1 text-xs"
+        />
+        <button
+          onClick={() => applyProp("fontWeight", fontWeight === "bold" ? "normal" : "bold")}
+          className={`rounded border px-2 py-1 text-xs font-bold ${
+            fontWeight === "bold" ? "bg-primary text-white" : ""
+          }`}
+        >
+          B
+        </button>
+        <button
+          onClick={() => applyProp("fontStyle", fontStyle === "italic" ? "normal" : "italic")}
+          className={`rounded border px-2 py-1 text-xs italic ${
+            fontStyle === "italic" ? "bg-primary text-white" : ""
+          }`}
+        >
+          I
+        </button>
+      </div>
+      <div className="flex gap-1">
+        {["left", "center", "right"].map((align) => (
+          <button
+            key={align}
+            onClick={() => applyProp("textAlign", align)}
+            className={`rounded border px-2 py-1 text-[10px] ${
+              textAlign === align ? "bg-primary text-white" : ""
+            }`}
+          >
+            {align === "left" ? "≡" : align === "center" ? "≡" : "≡"}
+          </button>
+        ))}
+      </div>
+      <div className="flex items-center gap-1">
+        <label className="text-[10px] text-muted-foreground">Color</label>
+        <input
+          type="color"
+          value={typeof fill === "string" ? fill : "#171717"}
+          onChange={(e) => applyProp("fill", e.target.value)}
+          className="h-7 w-full rounded border"
+        />
+      </div>
+    </>
+  );
+}
+
+function ShapePropertiesPanel({
+  active,
+  applyProp,
+}: {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  active: any;
+  applyProp: (prop: string, value: unknown) => void;
+}) {
+  const fill = active?.fill || "#2563eb";
+  const stroke = active?.stroke || "transparent";
+  const strokeWidth = active?.strokeWidth || 0;
+  const opacity = active?.opacity ?? 1;
+  const rx = active?.rx ?? 0;
+  const ry = active?.ry ?? 0;
+
+  return (
+    <>
+      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Shape
+      </p>
+      <div className="flex items-center gap-1">
+        <label className="text-[10px] text-muted-foreground">Fill</label>
+        <input
+          type="color"
+          value={typeof fill === "string" ? fill : "#2563eb"}
+          onChange={(e) => applyProp("fill", e.target.value)}
+          className="h-7 w-full rounded border"
+        />
+      </div>
+      <div className="flex items-center gap-1">
+        <label className="text-[10px] text-muted-foreground">Stroke</label>
+        <input
+          type="color"
+          value={typeof stroke === "string" && stroke !== "transparent" ? stroke : "#000000"}
+          onChange={(e) => applyProp("stroke", e.target.value)}
+          className="h-7 w-full rounded border"
+        />
+      </div>
+      <div className="flex items-center gap-1">
+        <label className="text-[10px] text-muted-foreground">Width</label>
+        <input
+          type="number"
+          value={strokeWidth}
+          min={0}
+          max={20}
+          onChange={(e) => applyProp("strokeWidth", parseInt(e.target.value, 10) || 0)}
+          className="w-14 rounded border px-2 py-1 text-xs"
+        />
+      </div>
+      <div className="flex items-center gap-1">
+        <label className="text-[10px] text-muted-foreground">Opacity</label>
+        <input
+          type="range"
+          min={0}
+          max={1}
+          step={0.05}
+          value={opacity}
+          onChange={(e) => applyProp("opacity", parseFloat(e.target.value))}
+          className="w-full"
+        />
+        <span className="text-[10px]">{Math.round(opacity * 100)}%</span>
+      </div>
+      {(active?.type === "rect") && (
+        <div className="flex items-center gap-1">
+          <label className="text-[10px] text-muted-foreground">Radius</label>
+          <input
+            type="number"
+            value={rx}
+            min={0}
+            max={50}
+            onChange={(e) => {
+              const v = parseInt(e.target.value, 10) || 0;
+              applyProp("rx", v);
+              applyProp("ry", v);
+            }}
+            className="w-14 rounded border px-2 py-1 text-xs"
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
 function ToolButton({
   label,
   onClick,
   variant,
+  disabled,
 }: {
   label: string;
   onClick: () => void;
   variant?: "default" | "danger" | "primary";
+  disabled?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
-      className={`w-full rounded-md px-3 py-2 text-xs font-medium text-left transition-colors ${
+      disabled={disabled}
+      className={`w-full rounded-md px-3 py-1.5 text-xs font-medium text-left transition-colors ${
         variant === "danger"
-          ? "text-red-600 hover:bg-red-50"
+          ? "text-red-600 hover:bg-red-50 disabled:text-red-300"
           : variant === "primary"
-          ? "bg-primary text-primary-foreground hover:opacity-90"
-          : "hover:bg-muted"
+          ? "bg-primary text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          : "hover:bg-muted disabled:text-muted-foreground disabled:hover:bg-transparent"
       }`}
     >
       {label}

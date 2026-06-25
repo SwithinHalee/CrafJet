@@ -1,29 +1,15 @@
 import Link from "next/link";
-import { ArrowRight, Printer, Shirt, Image } from "lucide-react";
+import { ArrowRight, Printer, Shirt, Image, FileText, StickyNote, Layout } from "lucide-react";
+import { productList } from "@/lib/products";
 
-const categories = [
-  {
-    name: "Business Cards",
-    slug: "business-cards",
-    description: "Make a lasting impression with premium business cards.",
-    icon: Printer,
-    href: "/products?category=BUSINESS_CARD",
-  },
-  {
-    name: "Banners",
-    slug: "banners",
-    description: "Large format banners for events and promotions.",
-    icon: Image,
-    href: "/products?category=BANNER",
-  },
-  {
-    name: "T-Shirts",
-    slug: "t-shirts",
-    description: "Custom printed apparel for your brand or team.",
-    icon: Shirt,
-    href: "/products?category=T_SHIRT",
-  },
-];
+const iconMap: Record<string, typeof Printer> = {
+  BUSINESS_CARD: Printer,
+  BANNER: Image,
+  T_SHIRT: Shirt,
+  FLYER: FileText,
+  POSTER: Layout,
+  STICKER: StickyNote,
+};
 
 export default function Home() {
   return (
@@ -35,7 +21,8 @@ export default function Home() {
         </h1>
         <p className="mt-4 max-w-lg text-lg text-muted-foreground">
           Choose from our range of print products, customize with our online
-          editor, and get high-quality prints delivered to your door.
+          editor using text, images, and shapes — then get high-quality prints
+          delivered to your door.
         </p>
         <Link
           href="/products"
@@ -50,21 +37,24 @@ export default function Home() {
           Our Products
         </h2>
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((cat) => (
-            <Link
-              key={cat.slug}
-              href={cat.href}
-              className="group flex flex-col items-center rounded-xl border p-8 text-center transition-shadow hover:shadow-lg"
-            >
-              <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <cat.icon className="h-8 w-8" />
-              </div>
-              <h3 className="mt-4 text-lg font-semibold">{cat.name}</h3>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {cat.description}
-              </p>
-            </Link>
-          ))}
+          {productList.map((product) => {
+            const Icon = iconMap[product.category] || Printer;
+            return (
+              <Link
+                key={product.slug}
+                href={`/products/${product.slug}`}
+                className="group flex flex-col items-center rounded-xl border p-8 text-center transition-shadow hover:shadow-lg"
+              >
+                <div className="flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 text-primary">
+                  <Icon className="h-8 w-8" />
+                </div>
+                <h3 className="mt-4 text-lg font-semibold">{product.name}</h3>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {product.description}
+                </p>
+              </Link>
+            );
+          })}
         </div>
       </section>
     </div>

@@ -8,6 +8,7 @@ import { useCartStore } from "@/stores/cart-store";
 const navLinks = [
   { href: "/", label: "Home" },
   { href: "/products", label: "Products" },
+  { href: "/templates", label: "Templates" },
 ];
 
 export function Navbar() {

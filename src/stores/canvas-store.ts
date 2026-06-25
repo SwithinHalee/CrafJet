@@ -1,101 +1,37 @@
 import { create } from "zustand";
 
-export interface CanvasElement {
-  id: string;
-  type: "text" | "image" | "shape";
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  rotation: number;
-  zIndex: number;
-  props: Record<string, unknown>;
-}
-
 interface CanvasState {
   canvasJson: Record<string, unknown> | null;
-  elements: CanvasElement[];
   selectedElementId: string | null;
   zoom: number;
   isDirty: boolean;
+  undoStack: Record<string, unknown>[];
+  redoStack: Record<string, unknown>[];
+  canUndo: boolean;
+  canRedo: boolean;
 
   setCanvasJson: (json: Record<string, unknown> | null) => void;
-  setElements: (elements: CanvasElement[]) => void;
-  addElement: (element: CanvasElement) => void;
-  updateElement: (id: string, props: Partial<CanvasElement>) => void;
-  removeElement: (id: string) => void;
-  reorderElement: (id: string, direction: "up" | "down" | "top" | "bottom") => void;
   selectElement: (id: string | null) => void;
   setZoom: (zoom: number) => void;
   resetCanvas: () => void;
+  pushUndo: (json: Record<string, unknown>) => void;
+  undo: () => Record<string, unknown> | null;
+  redo: () => Record<string, unknown> | null;
 }
 
-export const useCanvasStore = create<CanvasState>()((set) => ({
+const MAX_HISTORY = 50;
+
+export const useCanvasStore = create<CanvasState>()((set, get) => ({
   canvasJson: null,
-  elements: [],
   selectedElementId: null,
   zoom: 1,
   isDirty: false,
+  undoStack: [],
+  redoStack: [],
+  canUndo: false,
+  canRedo: false,
 
   setCanvasJson: (json) => set({ canvasJson: json, isDirty: true }),
-
-  setElements: (elements) => set({ elements, isDirty: true }),
-
-  addElement: (element) =>
-    set((state) => ({
-      elements: [...state.elements, element],
-      isDirty: true,
-    })),
-
-  updateElement: (id, props) =>
-    set((state) => ({
-      elements: state.elements.map((el) =>
-        el.id === id ? { ...el, ...props } : el
-      ),
-      isDirty: true,
-    })),
-
-  removeElement: (id) =>
-    set((state) => ({
-      elements: state.elements.filter((el) => el.id !== id),
-      selectedElementId:
-        state.selectedElementId === id ? null : state.selectedElementId,
-      isDirty: true,
-    })),
-
-  reorderElement: (id, direction) =>
-    set((state) => {
-      const elements = [...state.elements];
-      const index = elements.findIndex((el) => el.id === id);
-      if (index === -1) return state;
-
-      const element = elements[index];
-      elements.splice(index, 1);
-
-      let newIndex = index;
-      switch (direction) {
-        case "up":
-          newIndex = Math.min(index + 1, elements.length);
-          break;
-        case "down":
-          newIndex = Math.max(0, index - 1);
-          break;
-        case "top":
-          newIndex = elements.length;
-          break;
-        case "bottom":
-          newIndex = 0;
-          break;
-      }
-
-      const reindexed = elements
-        .slice(0, newIndex)
-        .concat([element])
-        .concat(elements.slice(newIndex))
-        .map((el, i) => ({ ...el, zIndex: i }));
-
-      return { elements: reindexed, isDirty: true };
-    }),
 
   selectElement: (id) => set({ selectedElementId: id }),
 
@@ -104,9 +40,48 @@ export const useCanvasStore = create<CanvasState>()((set) => ({
   resetCanvas: () =>
     set({
       canvasJson: null,
-      elements: [],
       selectedElementId: null,
       zoom: 1,
       isDirty: false,
+      undoStack: [],
+      redoStack: [],
+      canUndo: false,
+      canRedo: false,
     }),
+
+  pushUndo: (json) =>
+    set((state) => {
+      const undoStack = [...state.undoStack, json].slice(-MAX_HISTORY);
+      return { undoStack, redoStack: [], canUndo: true, canRedo: false };
+    }),
+
+  undo: () => {
+    const { undoStack, canvasJson } = get();
+    if (undoStack.length < 2 && !canvasJson) return null;
+    const stack = [...undoStack];
+    const current = stack.pop() || canvasJson;
+    if (!current) return null;
+    const prev = stack[stack.length - 1] || null;
+    set({
+      undoStack: stack,
+      redoStack: [...get().redoStack, current as Record<string, unknown>],
+      canUndo: stack.length >= 1,
+      canRedo: true,
+    });
+    return prev as Record<string, unknown> | null;
+  },
+
+  redo: () => {
+    const { redoStack } = get();
+    if (redoStack.length === 0) return null;
+    const stack = [...redoStack];
+    const next = stack.pop()!;
+    set({
+      redoStack: stack,
+      undoStack: [...get().undoStack, next],
+      canUndo: true,
+      canRedo: stack.length > 0,
+    });
+    return next;
+  },
 }));

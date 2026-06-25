@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Trash2, ShoppingBag, ArrowLeft, Plus, Minus } from "lucide-react";
+import { Trash2, ShoppingBag, ArrowLeft, Plus, Minus, Pencil } from "lucide-react";
 import { useCartStore } from "@/stores/cart-store";
 
 export default function CartPage() {
@@ -38,8 +38,16 @@ export default function CartPage() {
             key={item.id}
             className="flex items-center gap-4 rounded-xl border p-4"
           >
-            <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center rounded-lg bg-muted text-xs text-muted-foreground">
-              Preview
+            <div className="flex h-20 w-20 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted text-xs text-muted-foreground">
+              {item.designThumbnail ? (
+                <img
+                  src={item.designThumbnail}
+                  alt={item.productName}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                "Preview"
+              )}
             </div>
 
             <div className="flex-1">
@@ -55,12 +63,20 @@ export default function CartPage() {
               <p className="text-sm font-semibold">
                 ${item.unitPrice.toFixed(2)} each
               </p>
+              {item.designData && (
+                <Link
+                  href={`/editor/${item.productSlug}?designId=${item.id}`}
+                  className="mt-1 inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  <Pencil className="h-3 w-3" /> Edit Design
+                </Link>
+              )}
             </div>
 
             <div className="flex items-center gap-2">
               <button
                 onClick={() => updateQuantity(item.id, item.quantity - 1)}
-                disabled={item.quantity <= 1}
+                disabled={item.quantity <= (item.minQty || 1)}
                 className="flex h-8 w-8 items-center justify-center rounded border hover:bg-muted disabled:opacity-40"
               >
                 <Minus className="h-3 w-3" />
