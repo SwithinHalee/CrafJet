@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Minus, Plus, ShoppingCart, Sparkles } from "lucide-react";
+import { useCartStore } from "@/stores/cart-store";
 
 interface Quality {
   id: string;
@@ -32,15 +33,17 @@ export function ProductDetailClient({
   product: ProductData;
 }) {
   const router = useRouter();
+  const addItem = useCartStore((s) => s.addItem);
   const [selectedQuality, setSelectedQuality] = useState(product.qualities[0]);
   const [quantity, setQuantity] = useState(selectedQuality?.minQty || 1);
+  const [added, setAdded] = useState(false);
 
   const handleQualityChange = useCallback(
     (quality: Quality) => {
       setSelectedQuality(quality);
-      setQuantity(Math.max(quantity, quality.minQty));
+      setQuantity((prev) => Math.max(prev, quality.minQty));
     },
-    [quantity]
+    []
   );
 
   const handleQuantityChange = useCallback(
@@ -51,6 +54,22 @@ export function ProductDetailClient({
     },
     [selectedQuality.minQty]
   );
+
+  const handleAddToCart = useCallback(() => {
+    addItem({
+      id: `cart-${Date.now()}`,
+      productId: product.id,
+      productName: product.name,
+      productSlug: product.slug,
+      qualityId: selectedQuality.id,
+      qualityName: selectedQuality.name,
+      unitPrice: selectedQuality.price,
+      quantity,
+      subtotal: selectedQuality.price * quantity,
+    });
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2000);
+  }, [addItem, product, selectedQuality, quantity]);
 
   const totalPrice = (selectedQuality?.price || 0) * quantity;
 
@@ -132,12 +151,21 @@ export function ProductDetailClient({
 
         <div className="flex gap-3">
           <button
-            onClick={() => {
-              router.push(`/editor/${product.slug}`);
-            }}
+            onClick={() => router.push(`/editor/${product.slug}`)}
             className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 font-medium text-primary-foreground transition-opacity hover:opacity-90"
           >
-            <Sparkles className="h-5 w-5" /> Customize & Add to Cart
+            <Sparkles className="h-5 w-5" /> Customize
+          </button>
+          <button
+            onClick={handleAddToCart}
+            className={`flex items-center justify-center gap-2 rounded-lg border px-6 py-3 font-medium transition-colors ${
+              added
+                ? "border-green-500 bg-green-50 text-green-700"
+                : "hover:bg-muted"
+            }`}
+          >
+            <ShoppingCart className="h-5 w-5" />
+            {added ? "Added!" : "Add to Cart"}
           </button>
         </div>
       </div>

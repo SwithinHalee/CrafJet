@@ -8,9 +8,10 @@ interface CanvasWrapperProps {
   width: number;
   height: number;
   unit: string;
+  onDesignSave?: (json: Record<string, unknown>, dataUrl: string) => void;
 }
 
-export function CanvasWrapper({ width, height }: CanvasWrapperProps) {
+export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProps) {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
   const { setCanvasJson, selectElement } = useCanvasStore();
@@ -224,6 +225,16 @@ export function CanvasWrapper({ width, height }: CanvasWrapperProps) {
           <ToolButton label="Delete" onClick={deleteSelected} variant="danger" />
         </div>
         <div className="border-t pt-2 mt-2">
+          <ToolButton label="Save & Add to Cart" onClick={() => {
+            const c = fabricRef.current;
+            if (!c) return;
+            const json = c.toJSON() as Record<string, unknown>;
+            const dataUrl = c.toDataURL({ multiplier: 2, format: "png" });
+            setCanvasJson(json);
+            onDesignSave?.(json, dataUrl);
+          }} variant="primary" />
+        </div>
+        <div className="border-t pt-2 mt-2">
           <ToolButton label="Export PNG" onClick={saveDesign} />
           <ToolButton label="Export JSON" onClick={saveDesignJson} />
         </div>
@@ -254,7 +265,7 @@ function ToolButton({
 }: {
   label: string;
   onClick: () => void;
-  variant?: "default" | "danger";
+  variant?: "default" | "danger" | "primary";
 }) {
   return (
     <button
@@ -262,6 +273,8 @@ function ToolButton({
       className={`w-full rounded-md px-3 py-2 text-xs font-medium text-left transition-colors ${
         variant === "danger"
           ? "text-red-600 hover:bg-red-50"
+          : variant === "primary"
+          ? "bg-primary text-primary-foreground hover:opacity-90"
           : "hover:bg-muted"
       }`}
     >
