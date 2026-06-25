@@ -122,12 +122,3 @@ export const products: Record<string, ProductData> = {
 };
 
 export const productList = Object.values(products);
-
-export const productIcons: Record<string, string> = {
-  BUSINESS_CARD: "Printer",
-  BANNER: "Image",
-  T_SHIRT: "Shirt",
-  FLYER: "FileText",
-  POSTER: "Layout",
-  STICKER: "StickyNote",
-};

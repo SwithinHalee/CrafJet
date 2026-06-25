@@ -25,14 +25,14 @@ export default async function EditorPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ qualityId?: string; qty?: string; designId?: string }>;
+  searchParams: Promise<{ qualityId?: string; qty?: string; designId?: string; template?: string }>;
 }) {
   const [{ slug }, sp] = await Promise.all([params, searchParams]);
   const product = products[slug];
 
   if (!product) notFound();
 
-  const qualityId = sp.qualityId || product.qualities[0]?.id;
+  const qualityId = sp.qualityId || product.qualities[0]?.id || "";
   const quantity = Math.max(1, parseInt(sp.qty || "1", 10) || 1);
 
   return (
@@ -51,7 +51,13 @@ export default async function EditorPage({
           ({product.width} x {product.height} {product.unit})
         </span>
       </div>
-      <EditorClient product={product} qualityId={qualityId} quantity={quantity} />
+      <EditorClient
+        product={product}
+        qualityId={qualityId}
+        quantity={quantity}
+        designId={sp.designId}
+        templateId={sp.template}
+      />
     </div>
   );
 }

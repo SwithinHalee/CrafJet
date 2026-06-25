@@ -20,7 +20,7 @@ export function ProductDetailClient({
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const [selectedQuality, setSelectedQuality] = useState(product.qualities[0]);
-  const [quantity, setQuantity] = useState(selectedQuality?.minQty || 1);
+  const [quantity, setQuantity] = useState(selectedQuality?.minQty ?? 1);
   const [added, setAdded] = useState(false);
 
   const handleQualityChange = useCallback((quality: Quality) => {

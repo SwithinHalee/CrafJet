@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, Suspense } from "react";
+import { useEffect, Suspense } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/stores/cart-store";
@@ -16,6 +16,8 @@ interface Props {
   product: ProductData;
   qualityId: string;
   quantity: number;
+  designId?: string;
+  templateId?: string;
 }
 
 function LoadingFallback() {
@@ -29,30 +31,38 @@ function LoadingFallback() {
   );
 }
 
-export function EditorClient({ product, qualityId, quantity }: Props) {
+const mockTemplates: Record<string, Record<string, unknown>> = {
+  t1: {
+    version: "6.9.1",
+    objects: [
+      { type: "i-text", left: 200, top: 300, width: 400, height: 50, fontSize: 36, fill: "#1e293b", fontFamily: "Georgia", text: "Your Name" },
+      { type: "i-text", left: 200, top: 370, width: 300, height: 30, fontSize: 16, fill: "#64748b", fontFamily: "Arial", text: "Job Title • Company" },
+      { type: "rect", left: 200, top: 420, width: 60, height: 2, fill: "#2563eb", rx: 1, ry: 1 },
+      { type: "i-text", left: 200, top: 440, width: 400, height: 24, fontSize: 12, fill: "#94a3b8", fontFamily: "Arial", text: "Phone • Email • Website" },
+    ],
+    background: "#ffffff",
+  },
+  t2: {
+    version: "6.9.1",
+    objects: [
+      { type: "rect", left: 0, top: 0, width: 85, height: 55, fill: "#1e3a5f", selectable: false, evented: false },
+      { type: "i-text", left: 250, top: 280, width: 350, height: 40, fontSize: 28, fill: "#ffffff", fontFamily: "Arial", text: "Company Name" },
+      { type: "i-text", left: 250, top: 330, width: 350, height: 24, fontSize: 14, fill: "#94a3b8", fontFamily: "Arial", text: "Your Name • Title" },
+    ],
+    background: "#ffffff",
+  },
+};
+
+export function EditorClient({ product, qualityId, quantity, designId, templateId }: Props) {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
   const isDirty = useCanvasStore((s) => s.isDirty);
-  const hasPrompted = useRef(false);
+  const canvasJson = useCanvasStore((s) => s.canvasJson);
 
   const quality =
     product.qualities.find((q) => q.id === qualityId) || product.qualities[0];
 
   useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      if (isDirty) {
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [isDirty]);
-
-  useEffect(() => {
-    if (!hasPrompted.current) {
-      hasPrompted.current = true;
-      return;
-    }
     const handler = (e: BeforeUnloadEvent) => {
       if (isDirty) {
         e.preventDefault();
@@ -62,6 +72,13 @@ export function EditorClient({ product, qualityId, quantity }: Props) {
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
+
+  const initialJson =
+    (designId && mockTemplates[templateId || ""])
+      ? mockTemplates[templateId!]
+      : templateId && mockTemplates[templateId]
+      ? mockTemplates[templateId]
+      : null;
 
   const handleDesignSave = (
     designData: Record<string, unknown>,
@@ -90,6 +107,7 @@ export function EditorClient({ product, qualityId, quantity }: Props) {
         height={product.height}
         unit={product.unit}
         onDesignSave={handleDesignSave}
+        initialJson={initialJson as Record<string, unknown> | null}
       />
     </Suspense>
   );

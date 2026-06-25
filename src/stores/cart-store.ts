@@ -48,13 +48,13 @@ export const useCartStore = create<CartState>()(
                   ? {
                       ...i,
                       quantity: i.quantity + item.quantity,
-                      subtotal: (i.quantity + item.quantity) * i.unitPrice,
+                      subtotal: (i.quantity + item.quantity) * item.unitPrice,
                     }
                   : i
               ),
             };
           }
-          return { items: [...state.items, { ...item, minQty: item.minQty || 1 }] };
+          return { items: [...state.items, { ...item, minQty: item.minQty ?? 1 }] };
         }),
 
       removeItem: (id) =>

@@ -11,7 +11,7 @@ const mockTemplates = [
   { id: "t1", name: "Modern Minimal", productSlug: "business-cards", productName: "Business Cards" },
   { id: "t2", name: "Corporate Blue", productSlug: "business-cards", productName: "Business Cards" },
   { id: "t3", name: "Event Promo", productSlug: "flyers", productName: "Flyers" },
-  { id: "t4", name: "Sale Banner", productSlug: "banners", productName: "Banners" },
+  { id: "t4", name: "Sale Banner", productSlug: "roll-up-banners", productName: "Banners" },
   { id: "t5", name: "Team Spirit", productSlug: "custom-t-shirts", productName: "T-Shirts" },
   { id: "t6", name: "Conference Poster", productSlug: "posters", productName: "Posters" },
 ];

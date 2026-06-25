@@ -17,6 +17,7 @@ interface CanvasState {
   pushUndo: (json: Record<string, unknown>) => void;
   undo: () => Record<string, unknown> | null;
   redo: () => Record<string, unknown> | null;
+  setIsDirty: (dirty: boolean) => void;
 }
 
 const MAX_HISTORY = 50;
@@ -37,6 +38,8 @@ export const useCanvasStore = create<CanvasState>()((set, get) => ({
 
   setZoom: (zoom) => set({ zoom }),
 
+  setIsDirty: (dirty) => set({ isDirty: dirty }),
+
   resetCanvas: () =>
     set({
       canvasJson: null,
@@ -56,32 +59,41 @@ export const useCanvasStore = create<CanvasState>()((set, get) => ({
     }),
 
   undo: () => {
-    const { undoStack, canvasJson } = get();
-    if (undoStack.length < 2 && !canvasJson) return null;
+    const { undoStack } = get();
+    if (undoStack.length < 2) return null;
+
     const stack = [...undoStack];
-    const current = stack.pop() || canvasJson;
-    if (!current) return null;
+    const current = stack.pop()!;
     const prev = stack[stack.length - 1] || null;
+
     set({
       undoStack: stack,
-      redoStack: [...get().redoStack, current as Record<string, unknown>],
-      canUndo: stack.length >= 1,
+      redoStack: [...get().redoStack, current],
+      canvasJson: prev,
+      canUndo: stack.length >= 2,
       canRedo: true,
+      isDirty: true,
     });
-    return prev as Record<string, unknown> | null;
+
+    return prev;
   },
 
   redo: () => {
     const { redoStack } = get();
     if (redoStack.length === 0) return null;
+
     const stack = [...redoStack];
     const next = stack.pop()!;
+
     set({
       redoStack: stack,
       undoStack: [...get().undoStack, next],
+      canvasJson: next,
       canUndo: true,
       canRedo: stack.length > 0,
+      isDirty: true,
     });
+
     return next;
   },
 }));

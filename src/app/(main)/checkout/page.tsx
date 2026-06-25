@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, CreditCard, CheckCircle } from "lucide-react";
 import { useCartStore } from "@/stores/cart-store";
@@ -34,7 +33,6 @@ function validateShipping(s: Shipping): string | null {
 }
 
 export default function CheckoutPage() {
-  const router = useRouter();
   const { items, getTotal, clearCart } = useCartStore();
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -73,7 +71,7 @@ export default function CheckoutPage() {
     setSubmitting(true);
 
     try {
-      await fetch("/api/orders", {
+      const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -90,8 +88,16 @@ export default function CheckoutPage() {
           shipping,
         }),
       });
+
+      if (!res.ok) {
+        setError("Failed to place order. Please try again.");
+        setSubmitting(false);
+        return;
+      }
     } catch {
-      // proceed even if API fails (mock)
+      setError("Network error. Please check your connection.");
+      setSubmitting(false);
+      return;
     }
 
     clearCart();
@@ -105,8 +111,7 @@ export default function CheckoutPage() {
         <CheckCircle className="mx-auto h-16 w-16 text-green-500" />
         <h1 className="mt-6 text-2xl font-bold">Order Placed!</h1>
         <p className="mt-2 text-muted-foreground">
-          Thank you for your order. A confirmation has been sent to{" "}
-          <span className="font-medium">{shipping.email}</span>.
+          Thank you for your order. Your order has been confirmed.
         </p>
         <Link
           href="/products"

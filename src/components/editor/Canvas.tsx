@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useCallback, useState } from "react";
 import {
   Canvas as FabricCanvas,
   Rect,
-  FabricText,
+  IText,
   Circle,
   FabricImage,
   FabricObject,
@@ -16,15 +16,18 @@ interface CanvasWrapperProps {
   height: number;
   unit: string;
   onDesignSave?: (json: Record<string, unknown>, dataUrl: string) => void;
+  initialJson?: Record<string, unknown> | null;
 }
 
 const PPI = 300;
 const MAX_DISPLAY = 600;
 
-export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProps) {
+export function CanvasWrapper({ width, height, onDesignSave, initialJson }: CanvasWrapperProps) {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
   const currentZoom = useRef(1);
+  const [activeType, setActiveType] = useState<string | null>(null);
+
   const {
     setCanvasJson,
     selectElement,
@@ -33,7 +36,6 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     redo,
     canUndo,
     canRedo,
-    selectedElementId,
   } = useCanvasStore();
 
   const scale = Math.min(MAX_DISPLAY / width, MAX_DISPLAY / height, 1);
@@ -48,6 +50,12 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
       (obj.get("id") as string) ||
       null
     );
+  }, []);
+
+  const updateActiveType = useCallback(() => {
+    const c = fabricRef.current;
+    const active = c?.getActiveObject();
+    setActiveType(active?.type || null);
   }, []);
 
   useEffect(() => {
@@ -70,22 +78,28 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
 
     canvas.on("selection:created", (e) => {
       if (e.selected?.[0]) selectElement(getSelectedId(e.selected[0]));
+      updateActiveType();
     });
     canvas.on("selection:updated", (e) => {
       if (e.selected?.[0]) selectElement(getSelectedId(e.selected[0]));
+      updateActiveType();
     });
-    canvas.on("selection:cleared", () => selectElement(null));
+    canvas.on("selection:cleared", () => {
+      selectElement(null);
+      setActiveType(null);
+    });
     canvas.on("object:modified", () => {
       const json = canvas.toJSON() as Record<string, unknown>;
       setCanvasJson(json);
       pushUndo(json);
+      updateActiveType();
     });
 
     fabricRef.current = canvas;
 
     const bleed = new Rect({
-      left: PPI / 25.4 * 3,
-      top: PPI / 25.4 * 3,
+      left: (PPI / 25.4) * 3,
+      top: (PPI / 25.4) * 3,
       width: canvasWidth - 2 * (PPI / 25.4) * 3,
       height: canvasHeight - 2 * (PPI / 25.4) * 3,
       fill: "transparent",
@@ -101,8 +115,8 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     canvas.sendObjectToBack(bleed);
 
     const safeZone = new Rect({
-      left: PPI / 25.4 * 5,
-      top: PPI / 25.4 * 5,
+      left: (PPI / 25.4) * 5,
+      top: (PPI / 25.4) * 5,
       width: canvasWidth - 2 * (PPI / 25.4) * 5,
       height: canvasHeight - 2 * (PPI / 25.4) * 5,
       fill: "transparent",
@@ -117,27 +131,36 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     canvas.add(safeZone);
     canvas.sendObjectToBack(safeZone);
 
+    if (initialJson && Object.keys(initialJson).length > 0) {
+      canvas.loadFromJSON(initialJson as unknown as Record<string, unknown>).then(() => {
+        canvas.renderAll();
+        setCanvasJson(initialJson);
+      });
+    }
+
     return () => {
       canvas.dispose();
       fabricRef.current = null;
     };
-  }, [canvasWidth, canvasHeight, displayWidth, displayHeight, getSelectedId, setCanvasJson, selectElement, pushUndo]);
+  }, [
+    canvasWidth, canvasHeight, displayWidth, displayHeight,
+    getSelectedId, setCanvasJson, selectElement, pushUndo,
+    updateActiveType, initialJson,
+  ]);
 
   const zoomIn = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const z = Math.min(currentZoom.current + 0.25, 5);
-    currentZoom.current = z;
-    c.setZoom(z);
+    currentZoom.current = Math.min(currentZoom.current + 0.25, 5);
+    c.setZoom(currentZoom.current);
     c.renderAll();
   }, []);
 
   const zoomOut = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const z = Math.max(currentZoom.current - 0.25, 0.25);
-    currentZoom.current = z;
-    c.setZoom(z);
+    currentZoom.current = Math.max(currentZoom.current - 0.25, 0.25);
+    c.setZoom(currentZoom.current);
     c.renderAll();
   }, []);
 
@@ -150,10 +173,18 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.renderAll();
   }, []);
 
+  const captureUndo = useCallback(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    const json = c.toJSON() as Record<string, unknown>;
+    setCanvasJson(json);
+    pushUndo(json);
+  }, [setCanvasJson, pushUndo]);
+
   const addText = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const text = new FabricText("Double click to edit", {
+    const text = new IText("Edit me", {
       left: 100,
       top: 100,
       fontSize: 24,
@@ -164,10 +195,9 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.add(text);
     c.setActiveObject(text);
     c.renderAll();
-    const json = c.toJSON() as Record<string, unknown>;
-    setCanvasJson(json);
-    pushUndo(json);
-  }, [setCanvasJson, pushUndo]);
+    captureUndo();
+    setActiveType("i-text");
+  }, [captureUndo]);
 
   const addRect = useCallback(() => {
     const c = fabricRef.current;
@@ -185,10 +215,9 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.add(rect);
     c.setActiveObject(rect);
     c.renderAll();
-    const json = c.toJSON() as Record<string, unknown>;
-    setCanvasJson(json);
-    pushUndo(json);
-  }, [setCanvasJson, pushUndo]);
+    captureUndo();
+    setActiveType("rect");
+  }, [captureUndo]);
 
   const addCircleShape = useCallback(() => {
     const c = fabricRef.current;
@@ -203,10 +232,9 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.add(circle);
     c.setActiveObject(circle);
     c.renderAll();
-    const json = c.toJSON() as Record<string, unknown>;
-    setCanvasJson(json);
-    pushUndo(json);
-  }, [setCanvasJson, pushUndo]);
+    captureUndo();
+    setActiveType("circle");
+  }, [captureUndo]);
 
   const addImage = useCallback(() => {
     const c = fabricRef.current;
@@ -231,18 +259,15 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
             c.add(img);
             c.setActiveObject(img);
             c.renderAll();
-            const json = c.toJSON() as Record<string, unknown>;
-            setCanvasJson(json);
-            pushUndo(json);
+            captureUndo();
+            setActiveType("image");
           })
-          .catch(() => {
-            // silent fail for corrupt images
-          });
+          .catch(() => {});
       };
       reader.readAsDataURL(file);
     };
     input.click();
-  }, [setCanvasJson, pushUndo]);
+  }, [captureUndo]);
 
   const deleteSelected = useCallback(() => {
     const c = fabricRef.current;
@@ -258,10 +283,9 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     c.discardActiveObject();
     c.renderAll();
     selectElement(null);
-    const json = c.toJSON() as Record<string, unknown>;
-    setCanvasJson(json);
-    pushUndo(json);
-  }, [selectElement, setCanvasJson, pushUndo]);
+    setActiveType(null);
+    captureUndo();
+  }, [selectElement, captureUndo]);
 
   const bringForward = useCallback(() => {
     const c = fabricRef.current;
@@ -290,11 +314,9 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
       if (!active) return;
       active.set(prop as keyof FabricObject, value as never);
       c!.renderAll();
-      const json = c!.toJSON() as Record<string, unknown>;
-      setCanvasJson(json);
-      pushUndo(json);
+      captureUndo();
     },
-    [setCanvasJson, pushUndo]
+    [captureUndo]
   );
 
   const handleUndo = useCallback(() => {
@@ -302,26 +324,26 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
     if (!c) return;
     const json = undo();
     if (json) {
-      c.loadFromJSON(json).then(() => {
+      c.loadFromJSON(json as unknown as Record<string, unknown>).then(() => {
         c.renderAll();
+        setCanvasJson(json);
+        updateActiveType();
       });
     }
-  }, [undo]);
+  }, [undo, setCanvasJson, updateActiveType]);
 
   const handleRedo = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
     const json = redo();
     if (json) {
-      c.loadFromJSON(json).then(() => {
+      c.loadFromJSON(json as unknown as Record<string, unknown>).then(() => {
         c.renderAll();
+        setCanvasJson(json);
+        updateActiveType();
       });
     }
-  }, [redo]);
-
-  const isTextSelected = useRef(false);
-  const active = fabricRef.current?.getActiveObject();
-  const activeType = active?.type;
+  }, [redo, setCanvasJson, updateActiveType]);
 
   const saveDesign = useCallback(() => {
     const c = fabricRef.current;
@@ -381,11 +403,24 @@ export function CanvasWrapper({ width, height, onDesignSave }: CanvasWrapperProp
         </div>
 
         <div className="my-2 border-t" />
-        {activeType === "i-text" || activeType === "textbox" ? (
-          <TextPropertiesPanel active={active} applyProp={applyPropToSelected} />
-        ) : activeType === "rect" || activeType === "circle" || activeType === "ellipse" || activeType === "triangle" ? (
-          <ShapePropertiesPanel active={active} applyProp={applyPropToSelected} />
-        ) : null}
+        {(activeType === "i-text" || activeType === "textbox") && (
+          <TextPropertiesPanel
+            active={fabricRef.current?.getActiveObject()}
+            applyProp={applyPropToSelected}
+          />
+        )}
+        {(activeType === "rect" || activeType === "circle" || activeType === "ellipse" || activeType === "triangle") && (
+          <ShapePropertiesPanel
+            active={fabricRef.current?.getActiveObject()}
+            applyProp={applyPropToSelected}
+          />
+        )}
+
+        {activeType && (
+          <>
+            <div className="my-2 border-t" />
+          </>
+        )}
 
         <div className="my-2 border-t" />
         <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -438,12 +473,12 @@ function TextPropertiesPanel({
   active: any;
   applyProp: (prop: string, value: unknown) => void;
 }) {
-  const fontSize = active?.fontSize || 24;
-  const fill = active?.fill || "#171717";
-  const fontFamily = active?.fontFamily || "Arial";
-  const fontWeight = active?.fontWeight || "normal";
-  const fontStyle = active?.fontStyle || "normal";
-  const textAlign = active?.textAlign || "left";
+  const fontSize = active?.fontSize ?? 24;
+  const fill = active?.fill ?? "#171717";
+  const fontFamily = active?.fontFamily ?? "Arial";
+  const fontWeight = active?.fontWeight ?? "normal";
+  const fontStyle = active?.fontStyle ?? "normal";
+  const textAlign = active?.textAlign ?? "left";
 
   return (
     <>
@@ -499,7 +534,7 @@ function TextPropertiesPanel({
               textAlign === align ? "bg-primary text-white" : ""
             }`}
           >
-            {align === "left" ? "≡" : align === "center" ? "≡" : "≡"}
+            {align === "left" ? "◀" : align === "center" ? "↔" : "▶"}
           </button>
         ))}
       </div>
@@ -524,12 +559,11 @@ function ShapePropertiesPanel({
   active: any;
   applyProp: (prop: string, value: unknown) => void;
 }) {
-  const fill = active?.fill || "#2563eb";
-  const stroke = active?.stroke || "transparent";
-  const strokeWidth = active?.strokeWidth || 0;
+  const fill = active?.fill ?? "#2563eb";
+  const stroke = active?.stroke ?? "transparent";
+  const strokeWidth = active?.strokeWidth ?? 0;
   const opacity = active?.opacity ?? 1;
   const rx = active?.rx ?? 0;
-  const ry = active?.ry ?? 0;
 
   return (
     <>
@@ -578,7 +612,7 @@ function ShapePropertiesPanel({
         />
         <span className="text-[10px]">{Math.round(opacity * 100)}%</span>
       </div>
-      {(active?.type === "rect") && (
+      {active?.type === "rect" && (
         <div className="flex items-center gap-1">
           <label className="text-[10px] text-muted-foreground">Radius</label>
           <input
