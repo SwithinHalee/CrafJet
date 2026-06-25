@@ -20,13 +20,14 @@ interface CanvasWrapperProps {
 }
 
 const PPI = 300;
-const MAX_DISPLAY = 600;
 
 export function CanvasWrapper({ width, height, onDesignSave, initialJson }: CanvasWrapperProps) {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
+  const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
-  const currentZoom = useRef(1);
   const [activeType, setActiveType] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(1);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
 
   const {
     setCanvasJson,
@@ -38,11 +39,18 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     canRedo,
   } = useCanvasStore();
 
-  const scale = Math.min(MAX_DISPLAY / width, MAX_DISPLAY / height, 1);
-  const displayWidth = Math.round(width * scale);
-  const displayHeight = Math.round(height * scale);
   const canvasWidth = Math.round(width * (PPI / 25.4));
   const canvasHeight = Math.round(height * (PPI / 25.4));
+
+  const baseScale = containerSize.width > 0 && containerSize.height > 0
+    ? Math.min(
+        (containerSize.width - 48) / width,
+        (containerSize.height - 48) / height,
+        3
+      )
+    : 0;
+  const displayWidth = Math.round(width * Math.max(baseScale, 0.1) * zoom);
+  const displayHeight = Math.round(height * Math.max(baseScale, 0.1) * zoom);
 
   const getSelectedId = useCallback((obj: FabricObject) => {
     return (
@@ -59,6 +67,17 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
   }, []);
 
   useEffect(() => {
+    const el = canvasWrapperRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver((entries) => {
+      const { width: w, height: h } = entries[0].contentRect;
+      setContainerSize({ width: w, height: h });
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
     if (!canvasElRef.current || fabricRef.current) return;
 
     const canvas = new FabricCanvas(canvasElRef.current, {
@@ -72,8 +91,7 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
 
     const wrapper = canvasElRef.current.parentElement;
     if (wrapper) {
-      wrapper.style.width = `${displayWidth}px`;
-      wrapper.style.height = `${displayHeight}px`;
+      wrapper.style.overflow = "hidden";
     }
 
     canvas.on("selection:created", (e) => {
@@ -143,34 +161,31 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
       fabricRef.current = null;
     };
   }, [
-    canvasWidth, canvasHeight, displayWidth, displayHeight,
+    canvasWidth, canvasHeight,
     getSelectedId, setCanvasJson, selectElement, pushUndo,
     updateActiveType, initialJson,
   ]);
 
-  const zoomIn = useCallback(() => {
+  useEffect(() => {
     const c = fabricRef.current;
-    if (!c) return;
-    currentZoom.current = Math.min(currentZoom.current + 0.25, 5);
-    c.setZoom(currentZoom.current);
+    const wrapper = canvasElRef.current?.parentElement;
+    if (!c || !wrapper) return;
+    wrapper.style.width = `${displayWidth}px`;
+    wrapper.style.height = `${displayHeight}px`;
+    c.setDimensions({ width: displayWidth, height: displayHeight });
     c.renderAll();
+  }, [displayWidth, displayHeight]);
+
+  const zoomIn = useCallback(() => {
+    setZoom((v) => Math.min(v + 0.25, 5));
   }, []);
 
   const zoomOut = useCallback(() => {
-    const c = fabricRef.current;
-    if (!c) return;
-    currentZoom.current = Math.max(currentZoom.current - 0.25, 0.25);
-    c.setZoom(currentZoom.current);
-    c.renderAll();
+    setZoom((v) => Math.max(v - 0.25, 0.25));
   }, []);
 
   const zoomReset = useCallback(() => {
-    const c = fabricRef.current;
-    if (!c) return;
-    currentZoom.current = 1;
-    c.setZoom(1);
-    c.viewportTransform = [1, 0, 0, 1, 0, 0];
-    c.renderAll();
+    setZoom(1);
   }, []);
 
   const captureUndo = useCallback(() => {
@@ -398,7 +413,7 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
         </p>
         <div className="flex gap-1">
           <ToolButton label="−" onClick={zoomOut} />
-          <ToolButton label={`${Math.round(currentZoom.current * 100)}%`} onClick={zoomReset} />
+          <ToolButton label={`${Math.round(zoom * 100)}%`} onClick={zoomReset} />
           <ToolButton label="+" onClick={zoomIn} />
         </div>
 
@@ -448,6 +463,7 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
       </div>
 
       <div
+        ref={canvasWrapperRef}
         className="flex flex-1 items-center justify-center overflow-auto bg-zinc-100"
         style={{ minHeight: 0 }}
       >

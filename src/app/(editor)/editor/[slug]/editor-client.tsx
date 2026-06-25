@@ -101,14 +101,16 @@ export function EditorClient({ product, qualityId, quantity, designId, templateI
   };
 
   return (
-    <Suspense fallback={<LoadingFallback />}>
-      <CanvasWrapper
-        width={product.width}
-        height={product.height}
-        unit={product.unit}
-        onDesignSave={handleDesignSave}
-        initialJson={initialJson as Record<string, unknown> | null}
-      />
-    </Suspense>
+    <div className="flex flex-1 overflow-hidden">
+      <Suspense fallback={<LoadingFallback />}>
+        <CanvasWrapper
+          width={product.width}
+          height={product.height}
+          unit={product.unit}
+          onDesignSave={handleDesignSave}
+          initialJson={initialJson as Record<string, unknown> | null}
+        />
+      </Suspense>
+    </div>
   );
 }
