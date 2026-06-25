@@ -21,7 +21,7 @@ interface CanvasWrapperProps {
 
 const PPI = 300;
 
-export function CanvasWrapper({ width, height, onDesignSave, initialJson }: CanvasWrapperProps) {
+export function CanvasWrapper({ width, height, unit, onDesignSave, initialJson }: CanvasWrapperProps) {
   const canvasElRef = useRef<HTMLCanvasElement>(null);
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
   const fabricRef = useRef<FabricCanvas | null>(null);
@@ -31,6 +31,8 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
 
   const {
     setCanvasJson,
+    setCanvasDimensions,
+    canvasDimensions,
     selectElement,
     pushUndo,
     undo,
@@ -39,13 +41,20 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     canRedo,
   } = useCanvasStore();
 
-  const canvasWidth = Math.round(width * (PPI / 25.4));
-  const canvasHeight = Math.round(height * (PPI / 25.4));
+  const effW = canvasDimensions?.width ?? width;
+  const effH = canvasDimensions?.height ?? height;
+  const effUnit = canvasDimensions?.unit ?? unit;
+
+  const canvasWidth = Math.round(effW * (PPI / 25.4));
+  const canvasHeight = Math.round(effH * (PPI / 25.4));
+
+  const dimsRef = useRef({ width: effW, height: effH, unit: effUnit });
+  dimsRef.current = { width: effW, height: effH, unit: effUnit };
 
   const baseScale = containerSize.width > 0 && containerSize.height > 0
     ? Math.min(
-        (containerSize.width - 48) / width,
-        (containerSize.height - 48) / height,
+        (containerSize.width - 48) / effW,
+        (containerSize.height - 48) / effH,
         3
       )
     : 0;
@@ -108,46 +117,13 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     });
     canvas.on("object:modified", () => {
       const json = canvas.toJSON() as Record<string, unknown>;
+      (json as Record<string, unknown>)._canvasInfo = { ...dimsRef.current };
       setCanvasJson(json);
       pushUndo(json);
       updateActiveType();
     });
 
     fabricRef.current = canvas;
-
-    const bleed = new Rect({
-      left: (PPI / 25.4) * 3,
-      top: (PPI / 25.4) * 3,
-      width: canvasWidth - 2 * (PPI / 25.4) * 3,
-      height: canvasHeight - 2 * (PPI / 25.4) * 3,
-      fill: "transparent",
-      stroke: "#ef4444",
-      strokeWidth: 1,
-      strokeDashArray: [6, 4],
-      selectable: false,
-      evented: false,
-      excludeFromExport: true,
-      name: "bleed-guide",
-    });
-    canvas.add(bleed);
-    canvas.sendObjectToBack(bleed);
-
-    const safeZone = new Rect({
-      left: (PPI / 25.4) * 5,
-      top: (PPI / 25.4) * 5,
-      width: canvasWidth - 2 * (PPI / 25.4) * 5,
-      height: canvasHeight - 2 * (PPI / 25.4) * 5,
-      fill: "transparent",
-      stroke: "#3b82f6",
-      strokeWidth: 0.5,
-      strokeDashArray: [3, 3],
-      selectable: false,
-      evented: false,
-      excludeFromExport: true,
-      name: "safe-zone-guide",
-    });
-    canvas.add(safeZone);
-    canvas.sendObjectToBack(safeZone);
 
     if (initialJson && Object.keys(initialJson).length > 0) {
       canvas.loadFromJSON(initialJson as unknown as Record<string, unknown>).then(() => {
@@ -172,9 +148,16 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     if (!c || !wrapper) return;
     wrapper.style.width = `${displayWidth}px`;
     wrapper.style.height = `${displayHeight}px`;
-    c.setDimensions({ width: displayWidth, height: displayHeight });
+    c.setDimensions({ width: displayWidth, height: displayHeight }, { cssOnly: true });
     c.renderAll();
   }, [displayWidth, displayHeight]);
+
+  useEffect(() => {
+    const c = fabricRef.current;
+    if (!c) return;
+    c.setDimensions({ width: canvasWidth, height: canvasHeight }, { backstoreOnly: true });
+    c.renderAll();
+  }, [canvasWidth, canvasHeight]);
 
   const zoomIn = useCallback(() => {
     setZoom((v) => Math.min(v + 0.25, 5));
@@ -192,6 +175,7 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     const c = fabricRef.current;
     if (!c) return;
     const json = c.toJSON() as Record<string, unknown>;
+    (json as Record<string, unknown>)._canvasInfo = { ...dimsRef.current };
     setCanvasJson(json);
     pushUndo(json);
   }, [setCanvasJson, pushUndo]);
@@ -334,31 +318,36 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     [captureUndo]
   );
 
-  const handleUndo = useCallback(() => {
+  const restoreFromJson = useCallback((json: Record<string, unknown>) => {
     const c = fabricRef.current;
     if (!c) return;
-    const json = undo();
-    if (json) {
-      c.loadFromJSON(json as unknown as Record<string, unknown>).then(() => {
-        c.renderAll();
-        setCanvasJson(json);
-        updateActiveType();
-      });
+    const info = (json as unknown as Record<string, unknown>)._canvasInfo as
+      | { width: number; height: number; unit: string }
+      | undefined;
+    if (info) {
+      setCanvasDimensions(info);
     }
-  }, [undo, setCanvasJson, updateActiveType]);
+    c.loadFromJSON(json as unknown as Record<string, unknown>).then(() => {
+      c.renderAll();
+      setCanvasJson(json);
+      updateActiveType();
+    });
+  }, [setCanvasDimensions, setCanvasJson, updateActiveType]);
+
+  const handleUndo = useCallback(() => {
+    const json = undo();
+    if (json) restoreFromJson(json);
+  }, [undo, restoreFromJson]);
 
   const handleRedo = useCallback(() => {
-    const c = fabricRef.current;
-    if (!c) return;
     const json = redo();
-    if (json) {
-      c.loadFromJSON(json as unknown as Record<string, unknown>).then(() => {
-        c.renderAll();
-        setCanvasJson(json);
-        updateActiveType();
-      });
-    }
-  }, [redo, setCanvasJson, updateActiveType]);
+    if (json) restoreFromJson(json);
+  }, [redo, restoreFromJson]);
+
+  const withCanvasInfo = useCallback((json: Record<string, unknown>) => {
+    const info = { width: dimsRef.current.width, height: dimsRef.current.height, unit: dimsRef.current.unit };
+    return { ...json, canvasInfo: info } as Record<string, unknown>;
+  }, []);
 
   const saveDesign = useCallback(() => {
     const c = fabricRef.current;
@@ -375,7 +364,7 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
   const saveDesignJson = useCallback(() => {
     const c = fabricRef.current;
     if (!c) return;
-    const json = c.toJSON() as Record<string, unknown>;
+    const json = withCanvasInfo(c.toJSON() as Record<string, unknown>);
     setCanvasJson(json);
     const blob = new Blob([JSON.stringify(json, null, 2)], {
       type: "application/json",
@@ -386,7 +375,44 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
     link.href = url;
     link.click();
     URL.revokeObjectURL(url);
-  }, [setCanvasJson]);
+  }, [setCanvasJson, withCanvasInfo]);
+
+  const importFileRef = useRef<HTMLInputElement>(null);
+
+  const importDesignJson = useCallback(() => {
+    importFileRef.current?.click();
+  }, []);
+
+  const handleImportFile = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const raw = JSON.parse(reader.result as string);
+        const info = raw.canvasInfo as { width: number; height: number; unit: string } | undefined;
+        const { canvasInfo: _, ...rest } = raw;
+        const undoJson = { ...rest, _canvasInfo: info ?? { width, height, unit } } as Record<string, unknown>;
+        const c = fabricRef.current;
+        if (!c) return;
+        if (info) {
+          setCanvasDimensions(info);
+          const newBW = Math.round(info.width * (PPI / 25.4));
+          const newBH = Math.round(info.height * (PPI / 25.4));
+          c.setDimensions({ width: newBW, height: newBH }, { backstoreOnly: true });
+        }
+        c.loadFromJSON(undoJson).then(() => {
+          c.renderAll();
+          setCanvasJson(undoJson);
+          pushUndo(undoJson);
+        });
+      } catch {
+        alert("Invalid JSON file");
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }, [setCanvasJson, setCanvasDimensions, pushUndo, width, height, unit]);
 
   return (
     <div className="flex flex-1">
@@ -450,7 +476,7 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
           onClick={() => {
             const c = fabricRef.current;
             if (!c) return;
-            const json = c.toJSON() as Record<string, unknown>;
+            const json = withCanvasInfo(c.toJSON() as Record<string, unknown>);
             const dataUrl = c.toDataURL({ multiplier: 2, format: "png" });
             setCanvasJson(json);
             onDesignSave?.(json, dataUrl);
@@ -460,6 +486,14 @@ export function CanvasWrapper({ width, height, onDesignSave, initialJson }: Canv
         <div className="my-2 border-t" />
         <ToolButton label="Export PNG" onClick={saveDesign} />
         <ToolButton label="Export JSON" onClick={saveDesignJson} />
+        <ToolButton label="Import JSON" onClick={importDesignJson} />
+        <input
+          ref={importFileRef}
+          type="file"
+          accept=".json"
+          className="hidden"
+          onChange={handleImportFile}
+        />
       </div>
 
       <div

@@ -1,7 +1,14 @@
 import { create } from "zustand";
 
+interface CanvasDimensions {
+  width: number;
+  height: number;
+  unit: string;
+}
+
 interface CanvasState {
   canvasJson: Record<string, unknown> | null;
+  canvasDimensions: CanvasDimensions | null;
   selectedElementId: string | null;
   zoom: number;
   isDirty: boolean;
@@ -11,6 +18,7 @@ interface CanvasState {
   canRedo: boolean;
 
   setCanvasJson: (json: Record<string, unknown> | null) => void;
+  setCanvasDimensions: (dimensions: CanvasDimensions | null) => void;
   selectElement: (id: string | null) => void;
   setZoom: (zoom: number) => void;
   resetCanvas: () => void;
@@ -24,6 +32,7 @@ const MAX_HISTORY = 50;
 
 export const useCanvasStore = create<CanvasState>()((set, get) => ({
   canvasJson: null,
+  canvasDimensions: null,
   selectedElementId: null,
   zoom: 1,
   isDirty: false,
@@ -33,6 +42,7 @@ export const useCanvasStore = create<CanvasState>()((set, get) => ({
   canRedo: false,
 
   setCanvasJson: (json) => set({ canvasJson: json, isDirty: true }),
+  setCanvasDimensions: (dimensions) => set({ canvasDimensions: dimensions }),
 
   selectElement: (id) => set({ selectedElementId: id }),
 
