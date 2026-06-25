@@ -1,0 +1,117 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProductCategory {
+  BUSINESS_CARD
+  BANNER
+  T_SHIRT
+  FLYER
+  POSTER
+  STICKER
+}
+
+enum QualityOption {
+  STANDARD
+  PREMIUM
+  DELUXE
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+}
+
+model Product {
+  id          String          @id @default(cuid())
+  name        String
+  slug        String          @unique
+  description String
+  category    ProductCategory
+  basePrice   Decimal         @db.Decimal(10, 2)
+  width       Float
+  height      Float
+  unit        String          @default("mm")
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  qualities  ProductQuality[]
+  templates  Template[]
+  orderItems OrderItem[]
+}
+
+model ProductQuality {
+  id        String        @id @default(cuid())
+  productId String
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  type      QualityOption
+  price     Decimal       @db.Decimal(10, 2)
+  minQty    Int           @default(1)
+
+  orderItems OrderItem[]
+
+  @@unique([productId, type])
+}
+
+model Template {
+  id        String   @id @default(cuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name      String
+  thumbnail String?
+  designData Json?
+  createdAt DateTime @default(now())
+
+  @@unique([productId, name])
+}
+
+model Order {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  status    String      @default("PENDING")
+  total     Decimal     @db.Decimal(10, 2)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  items OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  qualityId String
+  quality   ProductQuality @relation(fields: [qualityId], references: [id])
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+  subtotal  Decimal @db.Decimal(10, 2)
+  designId  String?
+  design    DesignState? @relation(fields: [designId], references: [id])
+}
+
+model DesignState {
+  id        String   @id @default(cuid())
+  productId String
+  userId    String   @default("")
+  canvasJson Json?
+  thumbnail String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderItems OrderItem[]
+}
