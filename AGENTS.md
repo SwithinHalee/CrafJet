@@ -18,11 +18,13 @@ The platform allows users to select print products, choose various templates, se
 
 # GIT & REPOSITORY SOP (CRITICAL - STRICT COMPLIANCE REQUIRED)
 You must manage the repository strictly using the following rules:
-1. Branching: You are ONLY allowed to work on `feature/*` branches branched out from `develop`.
+1. Branching: ya fork 
+   - `master` adalah branch utama/stable.
+   - `feature/*` adalah branch untuk pengerjaan fitur spesifik.
+   - Deployment flow: `feature/*` → `master`.
 2. Commits: Commit messages MUST use the following prefixes: `feat:`, `fix:`, `refactor:`, or `chore:`.
-3. Pushing: NEVER push directly to `main`, `master`, or `develop`. All changes must be prepared for a Pull Request (PR).
-4. Deployment Hierarchy: The flow is `feature/*` -> `develop` -> `master`.
-5. When outputting code summaries, always include a brief security/safety review, a suggested commit message, and the safe Git command sequence for pushing the feature branch.
+3. JANGAN PERNAH auto-commit atau auto-push. Tunggu aba-aba/signal dari user sebelum commit dan push.
+4. Setiap prompt/saran dari user, jangan langsung commit dan jangan langsung push. Tanyakan dulu atau tunggu perintah eksplisit "commit" atau "push".
 
 # CORE FEATURES TO BUILD
 1. Authentication: User registration and login (Mock JWT or NextAuth standard).
