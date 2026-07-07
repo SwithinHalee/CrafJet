@@ -56,11 +56,14 @@ const mockTemplates: Record<string, Record<string, unknown>> = {
 export function EditorClient({ product, qualityId, quantity, designId, templateId }: Props) {
   const router = useRouter();
   const addItem = useCartStore((s) => s.addItem);
+  const updateDesign = useCartStore((s) => s.updateDesign);
   const isDirty = useCanvasStore((s) => s.isDirty);
   const canvasJson = useCanvasStore((s) => s.canvasJson);
 
   const quality =
     product.qualities.find((q) => q.id === qualityId) || product.qualities[0];
+
+  const items = useCartStore((s) => s.items);
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
@@ -73,30 +76,34 @@ export function EditorClient({ product, qualityId, quantity, designId, templateI
     return () => window.removeEventListener("beforeunload", handler);
   }, [isDirty]);
 
+  const savedDesign = designId
+    ? items.find((item) => item.id === designId)?.designData ?? null
+    : null;
+
   const initialJson =
-    (designId && mockTemplates[templateId || ""])
-      ? mockTemplates[templateId!]
-      : templateId && mockTemplates[templateId]
-      ? mockTemplates[templateId]
-      : null;
+    savedDesign ?? (templateId && mockTemplates[templateId]) ?? null;
 
   const handleDesignSave = (
     designData: Record<string, unknown>,
     designThumbnail: string
   ) => {
-    addItem({
-      id: crypto.randomUUID(),
-      productId: product.id,
-      productName: product.name,
-      productSlug: product.slug,
-      qualityId: quality.id,
-      qualityName: quality.name,
-      unitPrice: quality.price,
-      quantity,
-      subtotal: quality.price * quantity,
-      designData,
-      designThumbnail,
-    });
+    if (designId) {
+      updateDesign(designId, designData, designThumbnail);
+    } else {
+      addItem({
+        id: crypto.randomUUID(),
+        productId: product.id,
+        productName: product.name,
+        productSlug: product.slug,
+        qualityId: quality.id,
+        qualityName: quality.name,
+        unitPrice: quality.price,
+        quantity,
+        subtotal: quality.price * quantity,
+        designData,
+        designThumbnail,
+      });
+    }
     router.push("/cart");
   };
 

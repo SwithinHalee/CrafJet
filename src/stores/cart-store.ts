@@ -21,6 +21,7 @@ interface CartState {
   addItem: (item: CartItem) => void;
   removeItem: (id: string) => void;
   updateQuantity: (id: string, quantity: number) => void;
+  updateDesign: (id: string, designData: Record<string, unknown>, designThumbnail: string) => void;
   clearCart: () => void;
   getTotal: () => number;
   getItemCount: () => number;
@@ -67,6 +68,15 @@ export const useCartStore = create<CartState>()(
           items: state.items.map((i) =>
             i.id === id
               ? { ...i, quantity, subtotal: quantity * i.unitPrice }
+              : i
+          ),
+        })),
+
+      updateDesign: (id, designData, designThumbnail) =>
+        set((state) => ({
+          items: state.items.map((i) =>
+            i.id === id
+              ? { ...i, designData, designThumbnail }
               : i
           ),
         })),
