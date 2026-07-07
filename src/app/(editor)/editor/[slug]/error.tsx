@@ -8,7 +8,7 @@ export default function EditorError({
   reset: () => void;
 }) {
   return (
-    <div className="flex h-screen flex-col items-center justify-center gap-4 bg-zinc-50 p-8 text-center">
+    <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background p-8 text-center">
       <h1 className="text-2xl font-bold text-red-600">Something went wrong</h1>
       <p className="max-w-md text-muted-foreground">
         The editor encountered an error. Please try refreshing.

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
   subsets: ["latin"],
 });
 
@@ -18,6 +18,17 @@ export const metadata: Metadata = {
     "Design and order custom printed products with our interactive canvas editor.",
 };
 
+const scrollbarStyle = `
+  html, body {
+    overflow-x: hidden !important;
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
+  html::-webkit-scrollbar, body::-webkit-scrollbar {
+    display: none !important;
+  }
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -26,9 +37,12 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${jakarta.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: scrollbarStyle }} />
+      </head>
+      <body className="min-h-full flex flex-col font-sans overflow-x-hidden">{children}</body>
     </html>
   );
 }

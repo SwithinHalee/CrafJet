@@ -624,7 +624,7 @@ export function CanvasWrapper({ width, height, unit, onDesignSave, initialJson }
 
   return (
       <div className="flex flex-1">
-        <div className="flex w-56 flex-col gap-1 overflow-y-auto border-r bg-white p-3">
+        <div className="flex w-56 flex-col gap-1 overflow-y-auto border-r bg-background p-3">
           {(activeType === "i-text" || activeType === "textbox") && (
             <TextPropertiesPanel
               active={fabricRef.current?.getActiveObject()}
@@ -679,7 +679,7 @@ export function CanvasWrapper({ width, height, unit, onDesignSave, initialJson }
 
         <div
           ref={canvasWrapperRef}
-          className="relative flex flex-col overflow-auto bg-zinc-100"
+          className="relative flex flex-col overflow-auto bg-muted"
           style={{ flex: 1, minHeight: 0, scrollbarGutter: "stable" }}
         >
           <div
@@ -706,29 +706,29 @@ export function CanvasWrapper({ width, height, unit, onDesignSave, initialJson }
           className="fixed z-50"
           style={{ left: "250px", top: "50%", transform: "translateY(-50%)" }}
         >
-          <div className="flex flex-col items-center gap-1 rounded-lg border bg-white px-1.5 py-2 shadow-sm select-none">
-            <button onClick={addText} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Text"><Type className="h-4 w-4" /></button>
-            <span className="w-5 h-px bg-zinc-200" />
-            <button onClick={addRect} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Rectangle"><Square className="h-4 w-4" /></button>
-            <button onClick={addCircleShape} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Circle"><CircleIcon className="h-4 w-4" /></button>
-            <button onClick={addImage} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Image"><ImageIcon className="h-4 w-4" /></button>
-            <span className="w-5 h-px bg-zinc-200" />
-            <button onClick={bringForward} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Bring Forward"><ArrowUpToLine className="h-4 w-4" /></button>
-            <button onClick={sendBackward} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Send Backward"><ArrowDownToLine className="h-4 w-4" /></button>
-            <span className="w-5 h-px bg-zinc-200" />
-            <button onClick={zoomOut} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Zoom Out"><ZoomOut className="h-4 w-4" /></button>
-            <button onClick={zoomReset} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors min-w-[40px] text-center text-xs font-medium" title="Reset Zoom">{Math.round(zoom * 100)}%</button>
-            <button onClick={zoomIn} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors" title="Zoom In"><ZoomIn className="h-4 w-4" /></button>
-            <span className="w-5 h-px bg-zinc-200" />
-            <button onClick={handleUndo} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors disabled:opacity-30 disabled:pointer-events-none" title="Undo" disabled={!canUndo}><Undo2 className="h-4 w-4" /></button>
-            <button onClick={handleRedo} className="rounded px-2 py-1.5 hover:bg-zinc-100 transition-colors disabled:opacity-30 disabled:pointer-events-none" title="Redo" disabled={!canRedo}><Redo2 className="h-4 w-4" /></button>
-            <span className="w-5 h-px bg-zinc-200" />
-            <button onClick={toggleSnap} className={`rounded px-2 py-1.5 transition-colors ${snapEnabled ? "bg-blue-100 text-blue-600" : "hover:bg-zinc-100"}`} title={snapEnabled ? "Snap On" : "Snap Off"}><Grid3x3 className="h-4 w-4" /></button>
+          <div className="flex flex-col items-center gap-1 rounded-lg border bg-background px-1.5 py-2 shadow-sm select-none">
+            <button onClick={addText} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Text"><Type className="h-4 w-4" /></button>
+            <span className="w-5 h-px bg-border" />
+            <button onClick={addRect} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Rectangle"><Square className="h-4 w-4" /></button>
+            <button onClick={addCircleShape} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Circle"><CircleIcon className="h-4 w-4" /></button>
+            <button onClick={addImage} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Image"><ImageIcon className="h-4 w-4" /></button>
+            <span className="w-5 h-px bg-border" />
+            <button onClick={bringForward} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Bring Forward"><ArrowUpToLine className="h-4 w-4" /></button>
+            <button onClick={sendBackward} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Send Backward"><ArrowDownToLine className="h-4 w-4" /></button>
+            <span className="w-5 h-px bg-border" />
+            <button onClick={zoomOut} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Zoom Out"><ZoomOut className="h-4 w-4" /></button>
+            <button onClick={zoomReset} className="rounded px-2 py-1.5 hover:bg-muted transition-colors min-w-[40px] text-center text-xs font-medium" title="Reset Zoom">{Math.round(zoom * 100)}%</button>
+            <button onClick={zoomIn} className="rounded px-2 py-1.5 hover:bg-muted transition-colors" title="Zoom In"><ZoomIn className="h-4 w-4" /></button>
+            <span className="w-5 h-px bg-border" />
+            <button onClick={handleUndo} className="rounded px-2 py-1.5 hover:bg-muted transition-colors disabled:opacity-30 disabled:pointer-events-none" title="Undo" disabled={!canUndo}><Undo2 className="h-4 w-4" /></button>
+            <button onClick={handleRedo} className="rounded px-2 py-1.5 hover:bg-muted transition-colors disabled:opacity-30 disabled:pointer-events-none" title="Redo" disabled={!canRedo}><Redo2 className="h-4 w-4" /></button>
+            <span className="w-5 h-px bg-border" />
+            <button onClick={toggleSnap} className={`rounded px-2 py-1.5 transition-colors ${snapEnabled ? "bg-blue-100 text-blue-600" : "hover:bg-muted"}`} title={snapEnabled ? "Snap On" : "Snap Off"}><Grid3x3 className="h-4 w-4" /></button>
           </div>
         </div>
 
       {jsonEditorOpen && (
-        <div className="flex w-80 flex-col border-l bg-white">
+        <div className="flex w-80 flex-col border-l bg-background">
           <div className="flex items-center justify-between border-b px-3 py-2">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Live JSON Editor
